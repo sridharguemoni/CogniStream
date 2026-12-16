@@ -1,0 +1,1 @@
+"""CogniStream application source package."""

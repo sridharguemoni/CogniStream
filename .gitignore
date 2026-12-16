@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Generated data (keep directory placeholders)
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+
+# Frontend dependencies and build output
+node_modules/
+dist/
+build/
+
+# Airflow runtime files
+logs/
+airflow.cfg/
+airflow.db/
+
+# Editors and operating system
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
