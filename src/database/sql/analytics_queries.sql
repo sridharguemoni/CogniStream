@@ -35,3 +35,16 @@ SELECT
 FROM cognistream.developer_activity
 GROUP BY developer_id, source
 ORDER BY developer_id, source;
+
+-- 5. Slack interruption signals by developer
+-- Mentions and notifications are treated as potential interruption signals.
+
+SELECT
+    developer_id,
+    countIf(event_type IN ('mention', 'notification')) AS interruption_signals,
+    countIf(event_type = 'message') AS messages,
+    count() AS total_slack_events
+FROM cognistream.developer_activity
+WHERE source = 'slack'
+GROUP BY developer_id
+ORDER BY interruption_signals DESC;
