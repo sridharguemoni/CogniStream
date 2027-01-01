@@ -36,6 +36,9 @@ def load_activity():
         for event in events
     ]
 
+    # Replace the demo snapshot to keep reruns idempotent (avoid duplicate rows).
+    client.command("TRUNCATE TABLE developer_activity")
+
     client.insert(
         "developer_activity",
         rows,

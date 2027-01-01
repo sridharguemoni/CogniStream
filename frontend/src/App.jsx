@@ -25,6 +25,10 @@ import {
   CartesianGrid,
   Tooltip,
   Legend,
+  LineChart,
+  Line,
+  AreaChart,
+  Area,
 } from "recharts";
 
 import "./App.css";
@@ -42,6 +46,9 @@ function App() {
   const [developers, setDevelopers] = useState([]);
   const [interruptions, setInterruptions] = useState([]);
   const [activities, setActivities] = useState([]);
+  const [dailyAnalytics, setDailyAnalytics] = useState([]);
+  const [hourlyAnalytics, setHourlyAnalytics] = useState([]);
+  const [bursts, setBursts] = useState([]);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -59,11 +66,17 @@ function App() {
         developersRes,
         interruptionsRes,
         activityRes,
+        dailyRes,
+        hourlyRes,
+        burstsRes,
       ] = await Promise.all([
         fetch(`${API}/api/overview`),
         fetch(`${API}/api/developers`),
         fetch(`${API}/api/interruptions`),
-        fetch(`${API}/api/activity`),
+        fetch(`${API}/api/activity?limit=300`),
+        fetch(`${API}/api/analytics/daily?days=30`),
+        fetch(`${API}/api/analytics/hourly`),
+        fetch(`${API}/api/analytics/bursts?window_minutes=30&minimum_events=3`),
       ]);
 
       if (
@@ -80,17 +93,26 @@ function App() {
         developersData,
         interruptionsData,
         activityData,
+        dailyData,
+        hourlyData,
+        burstsData,
       ] = await Promise.all([
         overviewRes.json(),
         developersRes.json(),
         interruptionsRes.json(),
         activityRes.json(),
+        dailyRes.json(),
+        hourlyRes.json(),
+        burstsRes.json(),
       ]);
 
       setOverview(overviewData);
       setDevelopers(getArray(developersData));
       setInterruptions(getArray(interruptionsData));
       setActivities(getArray(activityData));
+      setDailyAnalytics(getArray(dailyData));
+      setHourlyAnalytics(getArray(hourlyData));
+      setBursts(getArray(burstsData));
 
       setLastUpdated(new Date());
     } catch (err) {
@@ -425,12 +447,14 @@ function App() {
                     />
 
                     <XAxis
-                      dataKey="name"
-                      stroke="#8992a8"
-                      tickLine={false}
-                      axisLine={false}
+                    dataKey="name"
+                    stroke="#8992a8"
+                    tickLine={false}
+                    axisLine={false}
+                    tickMargin={10}
+                    interval={0}
+                    tickFormatter={(value) => value.replace("DEV", "DEV ")}
                     />
-
                     <YAxis
                       stroke="#8992a8"
                       tickLine={false}
@@ -568,6 +592,65 @@ function App() {
 
           </div>
 
+        </section>
+
+        {/* ADVANCED INTERRUPTION ANALYTICS */}
+        <section className="section-block advanced-section">
+          <div className="section-heading">
+            <div>
+              <h2>Advanced interruption analytics</h2>
+              <p>Communication patterns and candidate interruption windows from synthetic activity data.</p>
+            </div>
+            <span className="panel-tag">LAST 30 DAYS · UTC</span>
+          </div>
+
+          <div className="analytics-grid advanced-grid">
+            <div className="panel chart-panel">
+              <div className="panel-heading"><div><h2>Daily activity trend</h2><p>GitHub and Slack events by day.</p></div></div>
+              <div className="chart-area">
+                {dailyAnalytics.length ? <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={dailyAnalytics}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#252b3a" vertical={false} />
+                    <XAxis dataKey="date" stroke="#8992a8" tickLine={false} axisLine={false} tick={{fontSize: 10}} />
+                    <YAxis stroke="#8992a8" tickLine={false} axisLine={false} allowDecimals={false} />
+                    <Tooltip contentStyle={{background:"#171d2b",border:"1px solid #30394b",borderRadius:10,color:"#fff"}} />
+                    <Legend />
+                    <Area type="monotone" dataKey="github_events" name="GitHub" stroke="#8b7cff" fill="#8b7cff" fillOpacity={0.16} />
+                    <Area type="monotone" dataKey="slack_events" name="Slack" stroke="#35c7a0" fill="#35c7a0" fillOpacity={0.13} />
+                  </AreaChart>
+                </ResponsiveContainer> : <div className="empty-state">No daily analytics available.</div>}
+              </div>
+            </div>
+
+            <div className="panel chart-panel">
+              <div className="panel-heading"><div><h2>Slack activity by hour</h2><p>UTC distribution of messages, mentions and notifications.</p></div></div>
+              <div className="chart-area">
+                {hourlyAnalytics.length ? <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={hourlyAnalytics}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#252b3a" vertical={false} />
+                    <XAxis dataKey="hour" stroke="#8992a8" tickLine={false} axisLine={false} tickFormatter={(v) => `${String(v).padStart(2,"0")}:00`} />
+                    <YAxis stroke="#8992a8" tickLine={false} axisLine={false} allowDecimals={false} />
+                    <Tooltip contentStyle={{background:"#171d2b",border:"1px solid #30394b",borderRadius:10,color:"#fff"}} />
+                    <Legend />
+                    <Bar dataKey="messages" stackId="slack" fill="#35c7a0" />
+                    <Bar dataKey="mentions" stackId="slack" fill="#8b7cff" />
+                    <Bar dataKey="notifications" stackId="slack" fill="#e6a85c" />
+                  </BarChart>
+                </ResponsiveContainer> : <div className="empty-state">No hourly analytics available.</div>}
+              </div>
+            </div>
+          </div>
+
+          <div className="panel burst-panel">
+            <div className="panel-heading"><div><h2>Potential communication bursts</h2><p>Developer windows containing at least three Slack events in 30 minutes.</p></div><span className="panel-tag">{bursts.length} WINDOWS</span></div>
+            <div className="table-wrapper">
+              <table><thead><tr><th>Developer</th><th>Window start (UTC)</th><th>Slack events</th><th>Messages</th><th>Mentions</th><th>Notifications</th></tr></thead>
+                <tbody>{bursts.slice(0,10).map((burst, index) => <tr key={`${burst.developer_id}-${burst.window_start}-${index}`}><td><strong>{burst.developer_id}</strong></td><td>{String(burst.window_start).replace("T"," ").slice(0,19)}</td><td>{burst.slack_events}</td><td>{burst.messages}</td><td>{burst.mentions}</td><td>{burst.notifications}</td></tr>)}</tbody>
+              </table>
+              {!loading && bursts.length === 0 && <div className="empty-state">No communication bursts match the current threshold.</div>}
+            </div>
+            <div className="signal-note"><AlertTriangle size={14} />A burst is a candidate interruption window, not evidence that a developer was interrupted or lost focus.</div>
+          </div>
         </section>
 
         {/* DEVELOPER TABLE */}
